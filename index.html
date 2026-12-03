@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ScanKart Plus</title>
+<meta name="theme-color" content="#0f5a3a">
+<meta name="description" content="ScanKart Plus: bill, stock, khata and GST for your shop. Works offline.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ScanKart Plus">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+:root{--bg:#eef3f0;--card:#fff;--ink:#0f1f3d;--mut:#64748b;--g:#0f5a3a;--gt:#fff;--line:#dbe3de;--red:#b42318;--soft:#e3efe8}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1411;--card:#18211c;--ink:#e9f0ec;--mut:#93a39a;--g:#2f9e6b;--gt:#04150c;--line:#2a372f;--red:#f97066;--soft:#1f2c25}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 "Segoe UI",system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom))}
+header{background:var(--g);color:var(--gt);padding:12px 16px}
+header h1{margin:0;font-size:19px}
+header small{opacity:.85}
+nav{display:flex;gap:4px;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+nav button{flex:1;border:0;background:none;color:var(--mut);padding:9px 4px;border-radius:8px;font:inherit;font-weight:600}
+nav button.on{background:var(--soft);color:var(--g)}
+main{max-width:760px;margin:0 auto;padding:12px}
+.row{display:flex;gap:8px;align-items:center}
+.sp{justify-content:space-between}
+input,select{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 3px}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 14px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn.p{background:var(--g);border-color:var(--g);color:var(--gt)}
+.btn.d{color:var(--red)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,nav button:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.item b{display:block}
+.mut{color:var(--mut);font-size:13px}
+.neg{color:var(--red)}
+.qty{display:flex;align-items:center;gap:6px}
+.qty button{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:18px}
+.sug{margin-top:6px}
+.sug button{display:flex;justify-content:space-between;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;border-radius:8px;margin-top:4px}
+.empty{text-align:center;color:var(--mut);padding:36px 10px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:6px}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.stats strong{display:block;font-size:20px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;z-index:6}
+.bar b{font-size:16px}
+dialog{border:0;border-radius:14px;padding:16px;width:min(440px,94vw);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+#cam{padding:0;width:min(560px,100vw);height:min(100dvh,720px);overflow:hidden}
+#cam .in{display:flex;flex-direction:column;height:100%}
+#vid{flex:1;min-height:0;width:100%;background:#000;object-fit:cover}
+#cam .ft{padding:12px 16px}
+#camMsg{color:var(--red);font-weight:600;min-height:20px;margin-bottom:8px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:20px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:90vw}
+#toast.on{opacity:1}
+#rcpt{display:none}
+@media print{body>*:not(#rcpt){display:none!important}#rcpt{display:block;font:12px/1.4 monospace;color:#000;width:72mm}#rcpt table{width:100%}#rcpt td:last-child,#rcpt th:last-child{text-align:right}}
+</style>
+</head>
+<body>
+<header><h1 id="shopName">ScanKart Plus</h1><small>ScanKart Plus · Bill, stock, khata and GST in one place · works offline</small></header>
+<nav id="nav">
+  <button data-tab="bill">Bill</button><button data-tab="stock">Stock</button><button data-tab="khata">Khata</button><button data-tab="report">Reports</button>
+</nav>
+<main id="view"></main>
+<div class="bar" id="bar"></div>
+
+<dialog id="dlg"></dialog>
+
+<dialog id="cam">
+  <div class="in">
+    <video id="vid" playsinline muted></video>
+    <div class="ft">
+      <div id="camMsg">Point the camera at a barcode</div>
+      <div class="row sp"><b class="cnt">0 items · ₹0</b>
+        <div class="row"><button class="btn" data-a="camClose">Close</button><button class="btn p" data-a="camFinish">Finish bill</button></div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<div id="rcpt"></div>
+<div id="toast" role="status"></div>
+
+<script>
+/* ---------- storage ---------- */
+const K = 'scankart_plus_v1';
+let db;
+try { db = JSON.parse(localStorage.getItem(K)); } catch (e) {}
+db = db || { shop: { name: 'My Shop', gstin: '' }, products: [], customers: [], sales: [], seq: 1 };
+const save = () => { try { localStorage.setItem(K, JSON.stringify(db)); } catch (e) { toast('Storage full. Export a backup.'); } };
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const inr = n => '₹' + (Math.round(n * 100) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2200); };
+let tab = 'bill', cart = [];
+const CAM_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
+const totals = () => {
+  let total = 0, gst = 0, n = 0;
+  cart.forEach(i => { const l = i.price * i.qty; total += l; gst += l * i.gst / (100 + i.gst); n += i.qty; });
+  return { total, gst, n };
+};
+const isToday = t => new Date(t).toDateString() === new Date().toDateString();
+
+/* ---------- cart ---------- */
+function addToCart(p) {
+  let i = cart.find(x => x.id === p.id);
+  if (i) i.qty++; else cart.push({ id: p.id, name: p.name, price: p.price, gst: p.gst, qty: 1 });
+  if (p.stock != null && (i ? i.qty : 1) > p.stock) toast('Only ' + p.stock + ' in stock for ' + p.name);
+  drawCart(); updateBar();
+}
+function addCode(code, fromCam) {
+  code = String(code).trim();
+  if (!code) return false;
+  const p = db.products.find(x => x.code === code);
+  if (!p) {
+    toast('Not found: ' + code);
+    if (!fromCam && confirm('Item not in stock list. Add it now?')) productForm({ code });
+    return false;
+  }
+  addToCart(p);
+  toast('Added ' + p.name);
+  return true;
+}
+
+/* ---------- views ---------- */
+function render() {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  $('#shopName').textContent = db.shop.name || 'ScanKart Plus';
+  $('#view').innerHTML = { bill: billView, stock: stockView, khata: khataView, report: reportView }[tab]();
+  updateBar();
+  if (tab === 'bill') { drawCart(); $('#q').focus(); }
+}
+function updateBar() {
+  const t = totals();
+  document.querySelectorAll('.cnt').forEach(e => e.textContent = t.n + ' items · ' + inr(t.total));
+  $('#bar').innerHTML = tab === 'bill'
+    ? `<b>${t.n} items · ${inr(t.total)}</b><button class="btn p" data-a="checkout">Finish bill</button>`
+    : '';
+  $('#bar').style.display = tab === 'bill' ? 'flex' : 'none';
+}
+function billView() {
+  return `<div class="row"><input id="q" placeholder="Scan barcode or type item name, then Enter" autocomplete="off" enterkeyhint="search"><button class="btn p" data-a="camOpen">Scan</button></div>
+  <div class="sug" id="sug"></div><div id="cart"></div>`;
+}
+function drawCart() {
+  const el = $('#cart'); if (!el) return;
+  el.innerHTML = cart.length ? cart.map((i, k) => `<div class="item"><div><b>${esc(i.name)}</b><span class="mut">${inr(i.price)} · GST ${i.gst}%</span></div>
+    <div class="qty"><button data-a="dec" data-k="${k}" aria-label="Less">−</button><b>${i.qty}</b><button data-a="inc" data-k="${k}" aria-label="More">+</button></div>
+    <b>${inr(i.price * i.qty)}</b><button class="btn d" data-a="del" data-k="${k}" aria-label="Remove">✕</button></div>`).join('')
+    : '<div class="empty">Scan or search an item to start the bill.</div>';
+}
+function stockView() {
+  const list = db.products.slice().sort((a, b) => a.name.localeCompare(b.name));
+  return `<div class="row sp"><input id="sq" placeholder="Search stock"><button class="btn" data-a="camStock" aria-label="Scan to add stock" title="Scan to add stock">${CAM_ICON}</button><button class="btn p" data-a="addProd">Add item</button></div><div id="slist">${stockRows(list)}</div>`;
+}
+function stockRows(list) {
+  return list.length ? list.map(p => `<div class="item"><div><b>${esc(p.name)}</b><span class="mut">${esc(p.code || 'no barcode')} · ${inr(p.price)} · GST ${p.gst}%</span></div>
+    <div class="row"><b class="${p.stock <= 5 ? 'neg' : ''}">${p.stock} left</b><button class="btn" data-a="editProd" data-id="${p.id}">Edit</button></div></div>`).join('')
+    : '<div class="empty">No items yet. Add your first item.<br><br><button class="btn" data-a="demo">Load demo items</button></div>';
+}
+function khataView() {
+  const owed = db.customers.reduce((a, c) => a + c.bal, 0);
+  return `<div class="stats"><div><span class="mut">Total to collect</span><strong>${inr(owed)}</strong></div><div><span class="mut">Customers</span><strong>${db.customers.length}</strong></div></div>
+  <button class="btn p" data-a="addCust">Add customer</button>
+  ${db.customers.length ? db.customers.map(c => `<div class="item"><div><b>${esc(c.name)}</b><span class="mut">${esc(c.phone || '')}</span></div>
+  <div class="row"><b class="${c.bal > 0 ? 'neg' : ''}">${inr(c.bal)}</b><button class="btn" data-a="recv" data-id="${c.id}">Received</button></div></div>`).join('') : '<div class="empty">No customers yet. Add one to sell on credit.</div>'}`;
+}
+function reportView() {
+  const td = db.sales.filter(s => isToday(s.at));
+  const sum = f => td.reduce((a, s) => a + f(s), 0);
+  const by = m => sum(s => s.mode === m ? s.total : 0);
+  return `<div class="stats"><div><span class="mut">Today's sales</span><strong>${inr(sum(s => s.total))}</strong></div><div><span class="mut">GST included</span><strong>${inr(sum(s => s.gst))}</strong></div>
+  <div><span class="mut">Cash / UPI</span><strong>${inr(by('cash'))} / ${inr(by('upi'))}</strong></div><div><span class="mut">On khata</span><strong>${inr(by('khata'))}</strong></div></div>
+  <div class="row"><button class="btn" data-a="csv">Export sales CSV</button><button class="btn" data-a="backup">Backup</button><button class="btn" data-a="shop">Shop details</button></div>
+  <h3>Recent bills</h3>${db.sales.length ? db.sales.slice(-30).reverse().map(s => `<div class="item"><div><b>Bill #${s.id}</b><span class="mut">${new Date(s.at).toLocaleString('en-IN')} · ${s.mode.toUpperCase()}</span></div>
+  <div class="row"><b>${inr(s.total)}</b><button class="btn" data-a="print" data-id="${s.id}">Print</button></div></div>`).join('') : '<div class="empty">No bills yet.</div>'}`;
+}
+
+/* ---------- dialogs ---------- */
+const dlg = $('#dlg');
+function openDlg(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); }
+function productForm(p) {
+  p = p || {};
+  openDlg(`<h3>${p.id ? 'Edit item' : 'Add item'}</h3>
+  <label>Name</label><input id="f_name" value="${esc(p.name)}">
+  <label>Barcode (scan or type)</label><input id="f_code" value="${esc(p.code)}">
+  <label>Selling price (MRP incl. GST)</label><input id="f_price" type="number" inputmode="decimal" value="${p.price != null ? p.price : ''}">
+  <label>GST %</label><select id="f_gst">${[0, 5, 12, 18, 28].map(g => `<option ${((p.gst != null ? p.gst : 5) == g) ? 'selected' : ''}>${g}</option>`).join('')}</select>
+  <label>Stock quantity</label><input id="f_stock" type="number" inputmode="numeric" value="${p.stock != null ? p.stock : ''}">
+  <div class="row sp" style="margin-top:14px">${p.id ? `<button class="btn d" data-a="delProd" data-id="${p.id}">Delete</button>` : '<span></span>'}
+  <div class="row"><button class="btn" data-a="dlgClose">Cancel</button><button class="btn p" data-a="saveProd" data-id="${p.id || ''}">Save</button></div></div>`);
+}
+function checkout() {
+  if (!cart.length) return toast('Bill is empty');
+  const t = totals();
+  openDlg(`<h3>Total ${inr(t.total)}</h3><div class="mut">GST included: ${inr(t.gst)}</div>
+  <label>Payment</label><select id="c_mode"><option value="cash">Cash</option><option value="upi">UPI</option><option value="khata">Khata (credit)</option></select>
+  <div id="c_cust" style="display:none"><label>Customer</label><select id="c_id">${db.customers.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
+  <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" data-a="dlgClose">Back</button><button class="btn p" data-a="confirmSale">Save and print</button></div>`);
+  $('#c_mode').onchange = e => $('#c_cust').style.display = e.target.value === 'khata' ? 'block' : 'none';
+}
+function confirmSale() {
+  const mode = $('#c_mode').value, cid = $('#c_id') && $('#c_id').value, t = totals();
+  if (mode === 'khata') {
+    const c = db.customers.find(x => x.id === cid);
+    if (!c) return toast('Add a customer in Khata first');
+    c.bal += t.total;
+  }
+  cart.forEach(i => { const p = db.products.find(x => x.id === i.id); if (p) p.stock = (p.stock || 0) - i.qty; });
+  const s = { id: db.seq++, at: Date.now(), items: cart.map(i => ({ ...i })), total: t.total, gst: t.gst, mode, cust: cid || null };
+  db.sales.push(s); save(); cart = []; dlg.close(); render(); printBill(s.id);
+}
+function printBill(id) {
+  const s = db.sales.find(x => x.id == id); if (!s) return;
+  const h = s.gst / 2;
+  $('#rcpt').innerHTML = `<h3 style="text-align:center;margin:0">${esc(db.shop.name)}</h3>${db.shop.gstin ? `<div style="text-align:center">GSTIN ${esc(db.shop.gstin)}</div>` : ''}
+  <div>Bill #${s.id} · ${new Date(s.at).toLocaleString('en-IN')}</div><hr>
+  <table><tr><th align="left">Item</th><th>Qty</th><th>Amt</th></tr>${s.items.map(i => `<tr><td>${esc(i.name)}</td><td align="center">${i.qty}</td><td>${(i.price * i.qty).toFixed(2)}</td></tr>`).join('')}</table><hr>
+  <div>CGST ${h.toFixed(2)} · SGST ${h.toFixed(2)}</div><h3 style="margin:4px 0">Total ${inr(s.total)}</h3><div>Paid by ${s.mode.toUpperCase()}</div><div style="text-align:center;margin-top:8px">Thank you. Visit again.</div>`;
+  window.print();
+}
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: type || 'text/plain' }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/* ---------- camera scanner ---------- */
+let stream, reader, scanning = false, lastCode = '', lastT = 0, scanMode = 'bill';
+
+/* scan to add stock (Stock tab) */
+async function lookupName(code) {
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 7000);
+    const r = await fetch('https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(code) + '.json?fields=product_name,brands,quantity', { signal: ctl.signal });
+    clearTimeout(t);
+    const j = await r.json();
+    if (j && j.status === 1 && j.product) {
+      const p = j.product, name = (p.product_name || '').trim();
+      if (!name) return '';
+      const brand = (p.brands || '').split(',')[0].trim(), qty = (p.quantity || '').trim();
+      const parts = [];
+      if (brand && !name.toLowerCase().includes(brand.toLowerCase())) parts.push(brand);
+      parts.push(name);
+      if (qty && !name.toLowerCase().includes(qty.toLowerCase())) parts.push(qty);
+      return parts.join(' ');
+    }
+  } catch (e) {}
+  return '';
+}
+function stockScan(code) {
+  code = String(code).trim(); if (!code) return;
+  const p = db.products.find(x => x.code === code);
+  if (p) stockAddForm(p); else newStockForm(code);
+}
+function stockAddForm(p) {
+  openDlg(`<h3>${esc(p.name)}</h3><div class="mut">Current stock: ${p.stock}</div>
+  <label>Selling price (MRP incl. GST)</label><input id="s_price" type="number" inputmode="decimal" value="${p.price != null ? p.price : ''}">
+  <label>Quantity to add</label><input id="s_qty" type="number" inputmode="numeric" min="1" value="1">
+  <div class="row" style="margin-top:14px;justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-a="dlgClose">Cancel</button><button class="btn p" data-a="stockAdd" data-id="${p.id}">Add stock</button><button class="btn p" data-a="stockAdd" data-id="${p.id}" data-next="1">Add &amp; scan next</button></div>`);
+  setTimeout(() => { const q = $('#s_qty'); if (q) { q.focus(); q.select(); } }, 50);
+}
+function newStockForm(code) {
+  openDlg(`<h3>New item</h3><div class="mut">Barcode ${esc(code)}</div>
+  <label>Name <span id="n_hint" class="mut">(looking up the name...)</span></label><input id="n_name" data-code="${esc(code)}" placeholder="Product name">
+  <label>Selling price (MRP incl. GST)</label><input id="n_price" type="number" inputmode="decimal">
+  <label>Quantity to add</label><input id="n_qty" type="number" inputmode="numeric" min="1" value="1">
+  <label>GST %</label><select id="n_gst">${[0, 5, 12, 18, 28].map(g => `<option ${g === 5 ? 'selected' : ''}>${g}</option>`).join('')}</select>
+  <div class="row" style="margin-top:14px;justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-a="dlgClose">Cancel</button><button class="btn p" data-a="saveNew" data-code="${esc(code)}">Save</button><button class="btn p" data-a="saveNew" data-code="${esc(code)}" data-next="1">Save &amp; scan next</button></div>`);
+  setTimeout(() => { const pr = $('#n_price'); if (pr) pr.focus(); }, 50);
+  lookupName(code).then(name => {
+    const el = $('#n_name'), hint = $('#n_hint');
+    if (!el || el.dataset.code !== code || !hint) return;
+    if (name) {
+      if (!el.value) el.value = name;
+      hint.textContent = '(found automatically, you can edit)';
+    } else {
+      hint.textContent = navigator.onLine ? '(not found online, please type the name)' : '(no internet, please type the name)';
+      if (!el.value) el.focus();
+    }
+  });
+}
+
+const camMsg = m => $('#camMsg').textContent = m;
+function loadZX() {
+  return new Promise((ok, no) => {
+    if (window.ZXing) return ok();
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+    s.onload = ok; s.onerror = no; document.head.appendChild(s);
+  });
+}
+async function camOpen() {
+  $('#cam').showModal(); camMsg('Point the camera at a barcode'); updateBar();
+  const stk = scanMode === 'stock';
+  document.querySelector('[data-a="camFinish"]').style.display = stk ? 'none' : '';
+  $('#cam .cnt').style.display = stk ? 'none' : '';
+  if (!window.isSecureContext || !navigator.mediaDevices) return camMsg('Camera needs HTTPS or localhost. Type the code or use a USB scanner.');
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+  } catch (e) {
+    return camMsg({ NotAllowedError: 'Camera is blocked. Allow camera access in browser settings.', NotFoundError: 'No camera found. Use your phone or a USB scanner.', NotReadableError: 'Another app is using the camera.' }[e.name] || 'Camera could not start. Type or use a USB scanner.');
+  }
+  scanning = true;
+  const v = $('#vid');
+  if ('BarcodeDetector' in window) {
+    v.srcObject = stream; await v.play();
+    const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'qr_code'] });
+    const tick = async () => {
+      if (!scanning) return;
+      try { const r = await det.detect(v); if (r[0]) camHit(r[0].rawValue); } catch (e) {}
+      requestAnimationFrame(tick);
+    };
+    tick();
+  } else {
+    stream.getTracks().forEach(t => t.stop()); stream = null;
+    try {
+      await loadZX();
+      reader = new ZXing.BrowserMultiFormatReader();
+      reader.decodeFromVideoDevice(null, 'vid', r => { if (r) camHit(r.getText()); });
+    } catch (e) { camMsg('Scanner library needs internet once. Use a USB scanner or type the code.'); }
+  }
+}
+function camHit(code) {
+  const t = Date.now();
+  if (code === lastCode && t - lastT < 1800) return;
+  lastCode = code; lastT = t;
+  if (scanMode === 'stock') {
+    if (!scanning) return;
+    scanning = false;
+    navigator.vibrate && navigator.vibrate(80);
+    $('#cam').close(); stockScan(code); return;
+  }
+  if (addCode(code, true)) { navigator.vibrate && navigator.vibrate(80); camMsg('Added. Scan the next item.'); } else camMsg('Item not in stock: ' + code);
+}
+function camStop() {
+  scanning = false;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null;
+  if (reader) { try { reader.reset(); } catch (e) {} reader = null; }
+}
+$('#cam').addEventListener('close', camStop);
+
+/* ---------- USB scanner (acts as a keyboard) ---------- */
+let buf = '', lastKey = 0;
+document.addEventListener('keydown', e => {
+  const now = Date.now();
+  if (now - lastKey > 60) buf = '';
+  lastKey = now;
+  const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+  if (e.key === 'Enter') {
+    if (!typing && !dlg.open && buf.length >= 4) {
+      if (tab === 'bill') { e.preventDefault(); addCode(buf); }
+      else if (tab === 'stock') { e.preventDefault(); stockScan(buf); }
+    }
+    buf = '';
+  } else if (e.key.length === 1) buf += e.key;
+}, true);
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const n = e.target.closest('[data-tab]');
+  if (n) { tab = n.dataset.tab; return render(); }
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a, id = b.dataset.id, k = +b.dataset.k;
+  if (a === 'camOpen') { scanMode = 'bill'; camOpen(); }
+  else if (a === 'camStock') { scanMode = 'stock'; camOpen(); }
+  else if (a === 'stockAdd') {
+    const q = parseInt($('#s_qty').value), pr = parseFloat($('#s_price').value);
+    if (!(q > 0)) return toast('Enter a quantity');
+    const p = db.products.find(x => x.id === id);
+    if (!isNaN(pr)) p.price = pr;
+    p.stock = (p.stock || 0) + q; save(); dlg.close(); render();
+    toast(p.name + ': stock now ' + p.stock);
+    if (b.dataset.next) { scanMode = 'stock'; camOpen(); }
+  }
+  else if (a === 'saveNew') {
+    const code = b.dataset.code, name = $('#n_name').value.trim(), price = parseFloat($('#n_price').value), q = parseInt($('#n_qty').value);
+    if (!name) return toast('Enter the product name');
+    if (isNaN(price)) return toast('Enter the price');
+    if (!(q > 0)) return toast('Enter a quantity');
+    if (db.products.some(x => x.code === code)) return toast('Barcode already used');
+    db.products.push({ id: uid(), name, code, price, gst: +$('#n_gst').value, stock: q });
+    save(); dlg.close(); render();
+    toast(name + ' added: ' + q);
+    if (b.dataset.next) { scanMode = 'stock'; camOpen(); }
+  }
+  else if (a === 'camClose') $('#cam').close();
+  else if (a === 'camFinish') { $('#cam').close(); checkout(); }
+  else if (a === 'checkout') checkout();
+  else if (a === 'confirmSale') confirmSale();
+  else if (a === 'dlgClose') dlg.close();
+  else if (a === 'inc') { cart[k].qty++; drawCart(); updateBar(); }
+  else if (a === 'dec') { if (--cart[k].qty < 1) cart.splice(k, 1); drawCart(); updateBar(); }
+  else if (a === 'del') { cart.splice(k, 1); drawCart(); updateBar(); }
+  else if (a === 'demo') {
+    [['Parle-G Biscuit','8901719101106',10,5,50],['Tata Salt 1kg','8904043901015',28,5,40],['Maggi Noodles','8901058851823',14,12,60],['Amul Butter 100g','8901262010023',58,12,25],['Colgate 100g','8901314010025',55,18,30]]
+      .forEach(d => { if (!db.products.some(p => p.code === d[1])) db.products.push({ id: uid(), name: d[0], code: d[1], price: d[2], gst: d[3], stock: d[4] }); });
+    if (!db.customers.length) db.customers.push({ id: uid(), name: 'Ramesh Kirana', phone: '', bal: 0 });
+    save(); render(); toast('Demo items added');
+  }
+  else if (a === 'addProd') productForm();
+  else if (a === 'editProd') productForm(db.products.find(p => p.id === id));
+  else if (a === 'saveProd') {
+    const name = $('#f_name').value.trim(), price = parseFloat($('#f_price').value);
+    if (!name || isNaN(price)) return toast('Enter name and price');
+    const code = $('#f_code').value.trim();
+    if (code && db.products.some(p => p.code === code && p.id !== id)) return toast('Barcode already used');
+    const d = { name, code, price, gst: +$('#f_gst').value, stock: parseInt($('#f_stock').value) || 0 };
+    if (id) Object.assign(db.products.find(p => p.id === id), d); else db.products.push({ id: uid(), ...d });
+    save(); dlg.close(); render();
+  }
+  else if (a === 'delProd') { if (confirm('Delete this item?')) { db.products = db.products.filter(p => p.id !== id); save(); dlg.close(); render(); } }
+  else if (a === 'addCust') {
+    const name = prompt('Customer name'); if (!name) return;
+    db.customers.push({ id: uid(), name: name.trim(), phone: (prompt('Phone (optional)') || '').trim(), bal: 0 }); save(); render();
+  }
+  else if (a === 'recv') {
+    const c = db.customers.find(x => x.id === id), v = parseFloat(prompt('Amount received from ' + c.name));
+    if (v > 0) { c.bal -= v; save(); render(); }
+  }
+  else if (a === 'print') printBill(id);
+  else if (a === 'csv') {
+    const rows = [['Bill', 'Date', 'Payment', 'Total', 'GST included']].concat(db.sales.map(s => [s.id, new Date(s.at).toISOString(), s.mode, s.total.toFixed(2), s.gst.toFixed(2)]));
+    download('sales.csv', rows.map(r => r.join(',')).join('\n'), 'text/csv');
+  }
+  else if (a === 'backup') download('dukaan-backup-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(db), 'application/json');
+  else if (a === 'shop') {
+    const n = prompt('Shop name', db.shop.name); if (n) db.shop.name = n.trim();
+    const g = prompt('GSTIN (optional)', db.shop.gstin); if (g != null) db.shop.gstin = g.trim();
+    save(); render();
+  }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'q') {
+    const v = e.target.value.trim().toLowerCase();
+    const m = v.length < 2 ? [] : db.products.filter(p => p.name.toLowerCase().includes(v) || (p.code || '').includes(v)).slice(0, 6);
+    $('#sug').innerHTML = m.map(p => `<button data-pick="${p.id}"><span>${esc(p.name)}</span><b>${inr(p.price)}</b></button>`).join('');
+  }
+  if (e.target.id === 'sq') {
+    const v = e.target.value.toLowerCase();
+    $('#slist').innerHTML = stockRows(db.products.filter(p => p.name.toLowerCase().includes(v) || (p.code || '').includes(v)));
+  }
+});
+document.addEventListener('click', e => {
+  const s = e.target.closest('[data-pick]'); if (!s) return;
+  addToCart(db.products.find(p => p.id === s.dataset.pick));
+  $('#q').value = ''; $('#sug').innerHTML = ''; $('#q').focus();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'q') {
+    const v = e.target.value.trim(); if (!v) return;
+    const exact = db.products.find(p => p.code === v);
+    const m = db.products.filter(p => p.name.toLowerCase().includes(v.toLowerCase()));
+    if (exact) addCode(v); else if (m.length === 1) addToCart(m[0]); else if (!m.length) addCode(v);
+    else return;
+    e.target.value = ''; $('#sug').innerHTML = '';
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  if (e.target.id === 's_qty' || e.target.id === 's_price') document.querySelector('[data-a="stockAdd"]').click();
+  else if (e.target.id === 'n_qty' || e.target.id === 'n_price' || e.target.id === 'n_name') document.querySelector('[data-a="saveNew"]').click();
+});
+render();
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
